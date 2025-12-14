@@ -1,0 +1,130 @@
+Kamu adalah Senior Full-Stack Engineer. Bangun MVP web app “KenapaIni” (portal explainer + viral context media) yang fokus pada traffic tinggi.
+
+TARGET:
+- MVP siap online: publish artikel explainer, pembaca bisa browse, search, share.
+- SEO friendly + cepat.
+- Admin sederhana untuk nulis artikel.
+- Tanpa login untuk pembaca.
+- Admin pakai login sederhana (email+password) atau “magic token” via ENV, bebas, yang penting aman.
+
+STACK WAJIB (pilih salah satu dan konsisten):
+Option A (lebih mudah): Next.js 14 (App Router) + TypeScript + Tailwind + SQLite (Prisma)
+Option B: Laravel 11 + Blade + Tailwind + SQLite
+Aku prefer Option A.
+
+FITUR UTAMA (PUBLIC):
+1) Homepage:
+   - Section: “Trending”, “Terbaru”, “Topik”
+   - List card artikel: title, excerpt, cover image, tags, author, published date, read time (estimasi)
+   - Sorting: terbaru / trending (trending = score dari views + shares + commentsCount dummy)
+2) Halaman artikel (/a/[slug]):
+   - SEO metadata lengkap (title, description, OG image, canonical)
+   - Konten markdown/MDX render
+   - Tombol share: WhatsApp, X, Facebook, Copy link
+   - Table of contents otomatis dari heading
+   - Related articles (berdasarkan tag)
+   - View counter (server-side increment)
+3) Topik/Tag (/t/[tag]):
+   - list artikel per tag
+4) Search:
+   - search by title + tags + excerpt (simple LIKE)
+   - query string: /search?q=
+5) Sitemap.xml dan robots.txt
+6) RSS feed (opsional tapi bagus): /rss.xml
+
+FITUR ADMIN:
+1) Admin login (simple):
+   - ENV ADMIN_EMAIL + ADMIN_PASSWORD (basic auth custom) ATAU
+   - one-time token login /admin?token=... dari ENV ADMIN_TOKEN
+2) Admin dashboard:
+   - CRUD artikel
+   - status: draft/published
+   - field artikel:
+     - id, title, slug (auto), excerpt, content_markdown, cover_image_url, tags (array), author_name,
+       published_at, status, created_at, updated_at
+   - preview mode sebelum publish
+3) Upload cover image:
+   - minimal: URL input
+   - kalau bisa: upload file local ke /public/uploads (pakai multer equivalent Next.js) atau storage sederhana
+4) Analytics sederhana (admin):
+   - total views per artikel
+   - 7 days views chart (boleh simple table)
+   - top 10 artikel by views
+
+DATA MODEL:
+- Article:
+  id int
+  title string
+  slug string unique
+  excerpt string
+  content_markdown text
+  cover_image_url string nullable
+  tags string (store as JSON string)
+  author_name string
+  status enum('draft','published')
+  published_at datetime nullable
+  view_count int default 0
+  created_at datetime
+  updated_at datetime
+
+NON-FUNCTIONAL:
+- UI clean, cepat, mobile-first.
+- Bahasa Indonesia.
+- Gunakan Tailwind.
+- Pastikan error handling rapi.
+- Gunakan component reusable.
+- Untuk markdown rendering: gunakan library yang aman (sanitize).
+- Buat sample seed data minimal 10 artikel dummy bertema “kenapa” supaya halaman hidup.
+
+STRUKTUR PAGES:
+- /
+- /a/[slug]
+- /t/[tag]
+- /search
+- /admin (login)
+- /admin/articles
+- /admin/articles/new
+- /admin/articles/[id]/edit
+- /admin/analytics
+
+SEO CHECKLIST:
+- meta title, description, OG tags
+- canonical
+- JSON-LD Article schema pada halaman artikel
+- sitemap.xml otomatis dari artikel published
+- robots.txt allow
+
+DELIVERABLE:
+1) Source code lengkap sesuai stack Option A.
+2) README.md:
+   - cara run local
+   - cara set ENV
+   - cara migrate/seed DB
+   - cara deploy di Replit
+3) Pastikan semua route berjalan.
+
+IMPLEMENTASI DETAIL (Option A):
+- Next.js App Router
+- Prisma + SQLite
+- API routes:
+  - GET /api/articles?status=published&sort=latest|trending
+  - GET /api/articles/[slug]
+  - POST /api/admin/articles (auth required)
+  - PATCH /api/admin/articles/[id] (auth required)
+  - DELETE /api/admin/articles/[id] (auth required)
+  - POST /api/articles/[slug]/view (increment)
+  - GET /api/search?q=
+- Admin auth middleware:
+  - cek cookie session sederhana atau header token, minimal.
+
+Mulai dengan:
+- Inisialisasi proyek
+- Setup prisma schema + migration + seed
+- Implement public pages
+- Implement admin CRUD
+- Implement SEO + sitemap/robots/rss
+
+OUTPUTKAN:
+- File tree
+- Code final
+- Instruksi run.
