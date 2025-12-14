@@ -1,32 +1,57 @@
 import { useRoute, Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { MOCK_ARTICLES } from "@/lib/mockData";
+import { getArticleBySlug, getArticles, incrementViewCount } from "@/lib/api";
+import { estimateReadTime, formatDate } from "@/lib/utils";
 import { Clock, Calendar, Share2, Eye } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import NotFound from "./not-found";
 
 export default function ArticlePage() {
   const [match, params] = useRoute("/a/:slug");
   
-  if (!match) return <NotFound />;
+  const { data: article, isLoading } = useQuery({
+    queryKey: ["article", params?.slug],
+    queryFn: () => getArticleBySlug(params!.slug),
+    enabled: !!params?.slug,
+  });
 
-  const article = MOCK_ARTICLES.find(a => a.slug === params.slug);
-  
+  const { data: relatedArticles = [] } = useQuery({
+    queryKey: ["articles", "latest"],
+    queryFn: () => getArticles({ limit: 3 }),
+  });
+
+  useEffect(() => {
+    if (article) {
+      incrementViewCount(article.slug).catch(console.error);
+    }
+  }, [article]);
+
+  if (!match) return <NotFound />;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background font-sans">
+        <Header />
+        <main className="flex-1 flex items-center justify-center">
+          <p className="text-muted-foreground">Memuat artikel...</p>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
   if (!article) return <NotFound />;
 
-  // Mock related articles (just filtering out current one)
-  const relatedArticles = MOCK_ARTICLES.filter(a => a.id !== article.id).slice(0, 2);
+  const related = relatedArticles.filter(a => a.id !== article.id).slice(0, 2);
 
   return (
     <div className="min-h-screen flex flex-col bg-background font-sans">
       <Header />
 
       <main className="flex-1 pb-16">
-        {/* Article Header */}
         <header className="pt-8 pb-8 md:pt-12 md:pb-12 bg-secondary/10 border-b">
           <div className="container mx-auto px-4 max-w-4xl text-center">
             <div className="flex items-center justify-center gap-2 mb-6">
@@ -45,24 +70,24 @@ export default function ArticlePage() {
               {article.excerpt}
             </p>
 
-            <div className="flex items-center justify-center gap-6 text-sm text-muted-foreground">
+            <div className="flex items-center justify-center gap-6 text-sm text-muted-foreground flex-wrap">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
-                  {article.author.charAt(0)}
+                  {article.authorName.charAt(0)}
                 </div>
-                <span className="font-medium text-foreground">{article.author}</span>
+                <span className="font-medium text-foreground">{article.authorName}</span>
               </div>
               <div className="flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
-                {new Date(article.publishedAt).toLocaleDateString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' })}
+                {formatDate(article.publishedAt || article.createdAt)}
               </div>
               <div className="flex items-center gap-1">
                 <Clock className="h-4 w-4" />
-                {article.readTime}
+                {estimateReadTime(article.contentMarkdown)}
               </div>
-               <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1">
                 <Eye className="h-4 w-4" />
-                {article.views.toLocaleString()}
+                {article.viewCount.toLocaleString()}
               </div>
             </div>
           </div>
@@ -70,82 +95,70 @@ export default function ArticlePage() {
 
         <div className="container mx-auto px-4 max-w-5xl mt-8 md:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12">
           
-          {/* Main Content */}
           <article className="lg:col-span-8">
-            <div className="rounded-xl overflow-hidden mb-10 shadow-sm">
-              <img src={article.coverImage} alt={article.title} className="w-full h-auto object-cover aspect-video" />
-            </div>
+            {article.coverImageUrl && (
+              <div className="rounded-xl overflow-hidden mb-10 shadow-sm">
+                <img src={article.coverImageUrl} alt={article.title} className="w-full h-auto object-cover aspect-video" />
+              </div>
+            )}
 
             <div className="prose prose-lg prose-slate dark:prose-invert max-w-none 
               prose-headings:font-serif prose-headings:font-bold prose-h1:text-4xl prose-h2:text-2xl prose-h2:mt-10 
               prose-p:leading-relaxed prose-p:text-muted-foreground prose-a:text-primary prose-a:no-underline hover:prose-a:underline
               prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:bg-secondary/30 prose-blockquote:py-2 prose-blockquote:px-4 prose-blockquote:not-italic prose-blockquote:rounded-r-lg">
-              <ReactMarkdown>{article.content}</ReactMarkdown>
+              <ReactMarkdown>{article.contentMarkdown}</ReactMarkdown>
             </div>
 
-            {/* Share Section */}
             <div className="mt-12 pt-8 border-t flex flex-col sm:flex-row items-center justify-between gap-4">
               <span className="font-serif font-bold text-lg">Bagikan artikel ini:</span>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="gap-2">Twitter</Button>
-                <Button variant="outline" size="sm" className="gap-2">Facebook</Button>
-                <Button variant="outline" size="sm" className="gap-2">WhatsApp</Button>
+                <Button variant="outline" size="sm">Twitter</Button>
+                <Button variant="outline" size="sm">Facebook</Button>
+                <Button variant="outline" size="sm">WhatsApp</Button>
                 <Button variant="outline" size="icon"><Share2 className="h-4 w-4" /></Button>
               </div>
             </div>
           </article>
 
-          {/* Sidebar */}
           <aside className="lg:col-span-4 space-y-8">
-            {/* Author Box */}
             <div className="bg-secondary/20 p-6 rounded-xl border">
               <h3 className="font-bold font-serif mb-4 text-lg">Tentang Penulis</h3>
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xl flex-shrink-0">
-                  {article.author.charAt(0)}
+                  {article.authorName.charAt(0)}
                 </div>
                 <div>
-                  <p className="font-bold">{article.author}</p>
+                  <p className="font-bold">{article.authorName}</p>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Senior Explainer di KenapaIni. Menulis tentang sains dan fenomena internet.
+                    Senior Explainer di KenapaIni.
                   </p>
-                  <Button variant="link" className="p-0 h-auto mt-2 text-primary">Lihat Profil</Button>
                 </div>
               </div>
             </div>
 
-            {/* Table of Contents (Static Mock) */}
-            <div className="bg-background border rounded-xl p-6 sticky top-24">
-              <h3 className="font-bold font-serif mb-4 text-sm uppercase tracking-wider text-muted-foreground">Daftar Isi</h3>
-              <ul className="space-y-3 text-sm">
-                <li className="pl-0 border-l-2 border-primary font-medium text-primary">Pengantar</li>
-                <li className="pl-3 border-l-2 border-transparent hover:border-muted-foreground/30 text-muted-foreground hover:text-foreground cursor-pointer transition-colors">Bagian Pertama</li>
-                <li className="pl-3 border-l-2 border-transparent hover:border-muted-foreground/30 text-muted-foreground hover:text-foreground cursor-pointer transition-colors">Penjelasan Mendalam</li>
-                <li className="pl-3 border-l-2 border-transparent hover:border-muted-foreground/30 text-muted-foreground hover:text-foreground cursor-pointer transition-colors">Kesimpulan</li>
-              </ul>
-            </div>
-
-             {/* Related */}
-            <div>
-               <h3 className="font-bold font-serif mb-4 text-lg">Baca Juga</h3>
-               <div className="space-y-4">
-                 {relatedArticles.map(rel => (
-                   <Link key={rel.id} href={`/a/${rel.slug}`}>
-                     <div className="group cursor-pointer flex gap-3 items-start">
-                        <div className="w-20 h-20 rounded-md overflow-hidden flex-shrink-0 bg-muted">
-                           <img src={rel.coverImage} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                        </div>
+            {related.length > 0 && (
+              <div>
+                <h3 className="font-bold font-serif mb-4 text-lg">Baca Juga</h3>
+                <div className="space-y-4">
+                  {related.map(rel => (
+                    <Link key={rel.id} href={`/a/${rel.slug}`}>
+                      <div className="group cursor-pointer flex gap-3 items-start">
+                        {rel.coverImageUrl && (
+                          <div className="w-20 h-20 rounded-md overflow-hidden flex-shrink-0 bg-muted">
+                            <img src={rel.coverImageUrl} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                          </div>
+                        )}
                         <div>
                           <h4 className="font-bold text-sm leading-snug group-hover:text-primary transition-colors line-clamp-2">{rel.title}</h4>
-                          <span className="text-xs text-muted-foreground mt-1 block">{rel.readTime} read</span>
+                          <span className="text-xs text-muted-foreground mt-1 block">{estimateReadTime(rel.contentMarkdown)} read</span>
                         </div>
-                     </div>
-                   </Link>
-                 ))}
-               </div>
-            </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </aside>
-
         </div>
       </main>
 

@@ -1,25 +1,38 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { login } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lock } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function AdminLogin() {
   const [, setLocation] = useLocation();
-  const [email, setEmail] = useState("");
+  const { toast } = useToast();
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+
+  const loginMutation = useMutation({
+    mutationFn: () => login(username, password),
+    onSuccess: () => {
+      toast({ title: "Login berhasil!" });
+      setLocation("/admin/dashboard");
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "Login gagal", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-    // Fake login
-    setTimeout(() => {
-      setIsLoading(false);
-      setLocation("/admin/dashboard");
-    }, 1000);
+    loginMutation.mutate();
   };
 
   return (
@@ -30,19 +43,20 @@ export default function AdminLogin() {
             <Lock className="h-6 w-6 text-primary" />
           </div>
           <CardTitle className="text-2xl font-serif font-bold">Admin Login</CardTitle>
-          <CardDescription>Enter your credentials to access the dashboard</CardDescription>
+          <CardDescription>Masukkan kredensial untuk mengakses dashboard</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="username">Username</Label>
               <Input 
-                id="email" 
-                type="email" 
-                placeholder="admin@kenapaini.com" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="username" 
+                type="text" 
+                placeholder="admin" 
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required 
+                data-testid="input-username"
               />
             </div>
             <div className="space-y-2">
@@ -53,13 +67,19 @@ export default function AdminLogin() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required 
+                data-testid="input-password"
               />
             </div>
-            <Button type="submit" className="w-full font-semibold" disabled={isLoading}>
-              {isLoading ? "Signing in..." : "Sign In"}
+            <Button 
+              type="submit" 
+              className="w-full font-semibold" 
+              disabled={loginMutation.isPending}
+              data-testid="button-login"
+            >
+              {loginMutation.isPending ? "Signing in..." : "Sign In"}
             </Button>
             <div className="text-center text-xs text-muted-foreground">
-              <p>Hint: Any password works for this demo</p>
+              <p>Default: admin / admin123</p>
             </div>
           </form>
         </CardContent>
